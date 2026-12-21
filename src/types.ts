@@ -17,6 +17,14 @@ export interface Product {
   }
 }
 
+export type RemarkDimension = 'portion' | 'flavor' | 'spicy'
+
+/**
+ * 菜品备注。key 固定为维度名，value 固定为 Product.options[dimension] 中的
+ * i18n key（例如 menu.option.half），禁止写入顾客自由文本或本地化字符串。
+ */
+export type DishRemark = Partial<Record<RemarkDimension, string>>
+
 export interface CartItem {
   uid: string
   productId: string
@@ -26,6 +34,8 @@ export interface CartItem {
   image: string
   spec: string
   orderedBy: string
+  /** 选填。undefined 或空对象都表示未选择任何备注。 */
+  remark?: DishRemark
 }
 
 export interface OrderItem extends CartItem {
