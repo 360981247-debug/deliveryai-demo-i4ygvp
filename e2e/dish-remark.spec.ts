@@ -79,6 +79,7 @@ test.describe('菜品备注 - 预设选项', () => {
     await page.getByRole('button', { name: '加入本桌购物车' }).click()
 
     await expect(page.getByText('¥24.00').first()).toBeVisible()
+    await expect(page.getByText('半份 · 原味').first()).toBeVisible()
     await expect(page.getByText('备注：份量 整份').first()).toBeVisible()
   })
 
@@ -90,6 +91,18 @@ test.describe('菜品备注 - 预设选项', () => {
 
     await expect(page.getByText('本桌购物车').first()).toBeVisible()
     await expect(page.getByText('备注：份量 半份 · 口味 香辣腌制').first()).toBeVisible()
+  })
+
+  test('REQ-005: 未选择备注可正常加购，购物车与订单详情不展示备注行', async ({ page }) => {
+    await openDish(page, '牛羊肉', '琥珀嫩牛肉')
+    await page.getByRole('button', { name: '加入本桌购物车' }).click()
+
+    await expect(page.getByText('本桌购物车').first()).toBeVisible()
+    await expect(page.getByText(/^备注：/)).toHaveCount(0)
+
+    await page.getByRole('button', { name: '确认并提交订单' }).click()
+    await expect(page.getByRole('heading', { name: '这一锅，正在抵达' })).toBeVisible()
+    await expect(page.getByText(/^备注：/)).toHaveCount(0)
   })
 
   test('REQ-005: 提交订单后订单详情继续展示备注', async ({ page }) => {
