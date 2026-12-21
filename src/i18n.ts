@@ -128,6 +128,18 @@ const resources = {
         p9: { name: '手工宽粉', desc: '久煮不烂，筋道挂汁' },
         p10: { name: '柠檬青桔饮', desc: '清爽解辣，冰镇更佳' },
       },
+      remark: {
+        title: '菜品备注',
+        optional: '选填',
+        hint: '仅限以下预设，不影响价格；再次点击可取消',
+        display: '备注：{{value}}',
+        group_label: '菜品备注 · {{label}}',
+        dimension: {
+          portion: '份量',
+          flavor: '口味',
+          spicy: '辣度',
+        },
+      },
       cart: {
         empty_title: '这一锅，还差点心动',
         empty_desc: '挑选锅底和喜欢的菜品，\n一起点更有趣。',
@@ -365,6 +377,18 @@ const resources = {
         p8: { name: 'Wild Mushroom Platter', desc: 'Various mushrooms, rich umami layers' },
         p9: { name: 'Handmade Wide Noodles', desc: 'Chewy and sauce-clinging, boils well' },
         p10: { name: 'Lemon Calamansi Drink', desc: 'Refreshing and cooling, best iced' },
+      },
+      remark: {
+        title: 'Dish Remarks',
+        optional: 'Optional',
+        hint: 'Preset options only; price unchanged; tap again to clear',
+        display: 'Remarks: {{value}}',
+        group_label: 'Dish Remarks · {{label}}',
+        dimension: {
+          portion: 'Portion',
+          flavor: 'Flavor',
+          spicy: 'Spice Level',
+        },
       },
       cart: {
         empty_title: 'Your pot needs a little more love',

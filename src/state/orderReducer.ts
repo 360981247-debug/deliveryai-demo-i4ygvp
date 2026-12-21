@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { uid } from '@/lib/utils'
+import { sameRemark } from '@/lib/remark'
 import type { AppAction, AppState } from '@/types'
 
 export const initialState: AppState = {
@@ -31,7 +32,7 @@ export function orderReducer(state: AppState, action: AppAction): AppState {
     case 'SET_VIEW':
       return { ...state, view: action.view }
     case 'ADD_CART': {
-      const same = state.cart.find((item) => item.productId === action.item.productId && item.spec === action.item.spec && item.orderedBy === action.item.orderedBy)
+      const same = state.cart.find((item) => item.productId === action.item.productId && item.spec === action.item.spec && item.orderedBy === action.item.orderedBy && sameRemark(item.remark, action.item.remark))
       const cart = same
         ? state.cart.map((item) => item.uid === same.uid ? { ...item, quantity: item.quantity + 1 } : item)
         : [...state.cart, action.item]

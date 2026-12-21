@@ -5,7 +5,10 @@ import { categories, products } from '@/data/menu'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { money, uid } from '@/lib/utils'
-import type { CartItem, Product } from '@/types'
+import { REMARK_DIMENSIONS, toggleRemark } from '@/lib/remark'
+import type { CartItem, DishRemark, Product, RemarkDimension } from '@/types'
+
+type RiskSource = 'spec' | 'remark' | null
 
 interface MenuViewProps {
   diners: string[]
@@ -21,24 +24,39 @@ export function MenuView({ diners, soldOut, onAdd }: MenuViewProps) {
   const [portion, setPortion] = useState('menu.option.full')
   const [flavor, setFlavor] = useState('')
   const [spicy, setSpicy] = useState('menu.option.mild')
-  const [showRiskWarning, setShowRiskWarning] = useState(false)
+  const [remarkDraft, setRemarkDraft] = useState<DishRemark>({})
+  const [riskSource, setRiskSource] = useState<RiskSource>(null)
   const [diner, setDiner] = useState(diners[0])
 
+  // 规格辣度沿用现有行为：每次选择“超级辣”都提示风险，确认后才写入。
   const handleSpicyChange = (option: string) => {
     if (option === 'menu.option.super_spicy') {
-      setShowRiskWarning(true)
+      setRiskSource('spec')
     } else {
       setSpicy(option)
     }
   }
 
+  // 备注辣度：选择超级辣时复用同一风险弹窗；已选中时再次点击表示取消，直接移除。
+  const handleRemarkSelect = (dimension: RemarkDimension, option: string) => {
+    if (dimension === 'spicy' && option === 'menu.option.super_spicy' && remarkDraft.spicy !== option) {
+      setRiskSource('remark')
+      return
+    }
+    setRemarkDraft((current) => toggleRemark(current, dimension, option))
+  }
+
   const confirmSuperSpicy = () => {
-    setSpicy('menu.option.super_spicy')
-    setShowRiskWarning(false)
+    if (riskSource === 'remark') {
+      setRemarkDraft((current) => ({ ...current, spicy: 'menu.option.super_spicy' }))
+    } else {
+      setSpicy('menu.option.super_spicy')
+    }
+    setRiskSource(null)
   }
 
   const cancelSuperSpicy = () => {
-    setShowRiskWarning(false)
+    setRiskSource(null)
   }
 
   const visible = useMemo(() => products.filter((product) => {
@@ -54,6 +72,8 @@ export function MenuView({ diners, soldOut, onAdd }: MenuViewProps) {
     setPortion(product.options?.portion?.[1] || product.options?.portion?.[0] || '')
     setFlavor(product.options?.flavor?.[0] || '')
     setSpicy(product.options?.spicy?.[0] || '')
+    setRemarkDraft({})
+    setRiskSource(null)
   }
 
   const addSelected = () => {
@@ -64,7 +84,7 @@ export function MenuView({ diners, soldOut, onAdd }: MenuViewProps) {
       specParts.push(t('cart.confirmed_risk'))
     }
     const spec = specParts.join(' · ') || t('menu.standard')
-    onAdd({ uid: uid(), productId: selected.id, name: t(selected.name), price: Math.round(selected.price * portionFactor), quantity: 1, image: selected.image, spec, orderedBy: diner })
+    onAdd({ uid: uid(), productId: selected.id, name: t(selected.name), price: Math.round(selected.price * portionFactor), quantity: 1, image: selected.image, spec, orderedBy: diner, remark: remarkDraft })
     setSelected(null)
   }
 
@@ -103,20 +123,21 @@ export function MenuView({ diners, soldOut, onAdd }: MenuViewProps) {
         })}
       </div>
 
-      <Dialog open={!!selected} onOpenChange={(open) => { if (!open) { setSelected(null); setShowRiskWarning(false) } }}>
+      <Dialog open={!!selected} onOpenChange={(open) => { if (!open) { setSelected(null); setRiskSource(null) } }}>
         <DialogContent title={selected ? t(selected.name) : ''}>
           {selected && <>
             <div className="mt-4 flex gap-4 rounded-2xl bg-white p-3"><img src={selected.image} alt={t(selected.name)} className="h-24 w-24 rounded-xl object-cover" /><div><p className="text-sm leading-6 text-charcoal-500">{t(selected.description)}</p><p className="mt-2 text-xl font-extrabold text-chili-500">{money(selected.price)} <small className="text-xs font-medium text-charcoal-500">{t('menu.from')}</small></p></div></div>
             {selected.options?.portion && <OptionRow label={t('menu.select_portion')} options={selected.options.portion} value={portion} onChange={setPortion} t={t} />}
             {selected.options?.flavor && <OptionRow label={t('menu.select_flavor')} options={selected.options.flavor} value={flavor} onChange={setFlavor} t={t} />}
             {selected.options?.spicy && <OptionRow label={t('menu.select_spicy')} icon={<Flame size={15} className="text-chili-500" />} options={selected.options.spicy} value={spicy} onChange={handleSpicyChange} t={t} />}
+            <RemarkSection product={selected} value={remarkDraft} onSelect={handleRemarkSelect} t={t} />
             <div className="mt-5"><p className="mb-3 flex items-center gap-2 text-sm font-bold text-charcoal-900"><Users size={16} />{t('menu.who_ordered')}</p><div className="flex gap-2">{diners.map((name) => <button key={name} onClick={() => setDiner(name)} className={`rounded-full px-4 py-2 text-sm font-bold ${diner === name ? 'bg-amber-400 text-charcoal-900' : 'bg-white text-charcoal-500'}`}>{name}</button>)}</div></div>
             <Button onClick={addSelected} className="mt-6 w-full"><Plus size={17} />{t('menu.add_to_cart')}</Button>
           </>}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showRiskWarning} onOpenChange={(open) => !open && cancelSuperSpicy()}>
+      <Dialog open={riskSource !== null} onOpenChange={(open) => !open && cancelSuperSpicy()}>
         <DialogContent title={t('menu.super_spicy_warning_title')}>
           <div className='mt-4 flex flex-col items-center gap-4'>
             <span className='flex h-14 w-14 items-center justify-center rounded-2xl bg-chili-50 text-chili-500'><AlertTriangle size={28} /></span>
@@ -135,5 +156,43 @@ export function MenuView({ diners, soldOut, onAdd }: MenuViewProps) {
 type TFunc = (key: string, options?: Record<string, unknown>) => string
 
 function OptionRow({ label, icon, options, value, onChange, t }: { label: string; icon?: React.ReactNode; options: string[]; value: string; onChange: (value: string) => void; t: TFunc }) {
-  return <div className="mt-5"><p className="mb-3 flex items-center gap-2 text-sm font-bold text-charcoal-900">{icon}{label}</p><div className="flex flex-wrap gap-2">{options.map((option) => <button key={option} onClick={() => onChange(option)} className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${value === option ? 'border-chili-500 bg-chili-50 text-chili-600' : 'border-charcoal-900/10 bg-white text-charcoal-500'}`}>{t(option)}</button>)}</div></div>
+  return <div className="mt-5" role="group" aria-label={label}><p className="mb-3 flex items-center gap-2 text-sm font-bold text-charcoal-900">{icon}{label}</p><div className="flex flex-wrap gap-2">{options.map((option) => <button key={option} onClick={() => onChange(option)} className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${value === option ? 'border-chili-500 bg-chili-50 text-chili-600' : 'border-charcoal-900/10 bg-white text-charcoal-500'}`}>{t(option)}</button>)}</div></div>
+}
+
+function RemarkSection({ product, value, onSelect, t }: { product: Product; value: DishRemark; onSelect: (dimension: RemarkDimension, option: string) => void; t: TFunc }) {
+  const groups = REMARK_DIMENSIONS.filter((dimension) => (product.options?.[dimension]?.length ?? 0) > 0)
+  if (!groups.length) return null
+  return (
+    <div className="mt-5 rounded-2xl border border-charcoal-900/5 bg-rice-100 p-4">
+      <p className="flex items-center gap-2 text-sm font-bold text-charcoal-900">
+        {t('remark.title')}
+        <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-charcoal-500">{t('remark.optional')}</span>
+      </p>
+      <p className="mt-1 text-xs leading-5 text-charcoal-500">{t('remark.hint')}</p>
+      {groups.map((dimension) => {
+        const options = product.options?.[dimension] ?? []
+        return (
+          <div key={dimension} className="mt-3" role="group" aria-label={t('remark.group_label', { label: t(`remark.dimension.${dimension}`) })}>
+            <p className="mb-2 text-xs font-bold text-charcoal-700">{t(`remark.dimension.${dimension}`)}</p>
+            <div className="flex flex-wrap gap-2">
+              {options.map((option) => {
+                const pressed = value[dimension] === option
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() => onSelect(dimension, option)}
+                    className={`rounded-xl border px-4 py-2 text-sm font-semibold transition ${pressed ? 'border-chili-500 bg-white text-chili-600' : 'border-charcoal-900/10 bg-white/70 text-charcoal-500'}`}
+                  >
+                    {t(option)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
