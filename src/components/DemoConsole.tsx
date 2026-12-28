@@ -2,8 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ChefHat, RotateCcw, Store, ToggleLeft, UtensilsCrossed, XCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { formatRemark } from '@/lib/remark'
 import { products, tableAreas } from '@/data/menu'
-import type { OrderStage, ServiceRequest } from '@/types'
+import type { OrderItem, OrderStage, ServiceRequest } from '@/types'
 
 const stageIcons: Record<OrderStage, typeof ChefHat> = {
   submitted: Store,
@@ -19,16 +20,20 @@ interface DemoConsoleProps {
   stage: OrderStage
   soldOut: string[]
   services: ServiceRequest[]
+  items: OrderItem[]
   onOpenChange: (open: boolean) => void
   onStage: (stage: OrderStage) => void
   onSoldOut: (id: string) => void
   onRespond: () => void
+  onApproveCancel: (uid: string) => void
+  onRejectCancel: (uid: string) => void
   onReset: () => void
 }
 
-export function DemoConsole({ open, table, stage, soldOut, services, onOpenChange, onStage, onSoldOut, onRespond, onReset }: DemoConsoleProps) {
+export function DemoConsole({ open, table, stage, soldOut, services, items, onOpenChange, onStage, onSoldOut, onRespond, onApproveCancel, onRejectCancel, onReset }: DemoConsoleProps) {
   const { t } = useTranslation()
   const waiting = services.filter((service) => service.status === 'waiting').length
+  const pendingCancels = items.filter((item) => item.cancelState === 'requested')
   const areaKey = tableAreas[table]
   const tableLabel = areaKey ? `${table} · ${t(areaKey)}` : table
   return (
@@ -46,6 +51,27 @@ export function DemoConsole({ open, table, stage, soldOut, services, onOpenChang
             <Button onClick={onRespond} disabled={!waiting} variant="secondary" className="mt-3 w-full"><CheckCircle2 size={17} />{t('console.respond_btn')}</Button>
           </section>
         </div>
+        {pendingCancels.length > 0 && (
+          <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
+            <div className="flex items-center justify-between"><h3 className="font-bold text-charcoal-900">{t('console.cancel_title')}</h3><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-500">{t('console.cancel_count', { count: pendingCancels.length })}</span></div>
+            <ul className="mt-3 space-y-2">
+              {pendingCancels.map((item) => {
+                const remarkText = formatRemark(item.remark, t)
+                return <li key={item.uid} className="flex items-center justify-between gap-3 rounded-xl border border-charcoal-900/5 bg-rice-50 p-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-charcoal-500"><strong className="font-bold text-charcoal-900">{item.name}</strong> × {item.quantity}</p>
+                    <p className="mt-1 truncate text-xs text-charcoal-500">{item.spec} · {t('order.ordered_by', { name: item.orderedBy })}</p>
+                    {remarkText && <p className="mt-1 truncate text-xs text-charcoal-500">{remarkText}</p>}
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <Button size="sm" onClick={() => onApproveCancel(item.uid)}>{t('console.cancel_approve')}</Button>
+                    <Button size="sm" variant="outline" onClick={() => onRejectCancel(item.uid)}>{t('console.cancel_reject')}</Button>
+                  </div>
+                </li>
+              })}
+            </ul>
+          </section>
+        )}
         <section className="mt-4 rounded-2xl bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between"><h3 className="font-bold text-charcoal-900">{t('console.soldout_title')}</h3><span className="flex items-center gap-1 text-xs text-charcoal-500"><ToggleLeft size={16} />{t('console.soldout_hint')}</span></div>
           <div className="scrollbar-none mt-4 flex gap-2 overflow-x-auto pb-1">{products.map((product) => { const unavailable = soldOut.includes(product.id); return <button key={product.id} onClick={() => onSoldOut(product.id)} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${unavailable ? 'border-chili-500/30 bg-chili-50 text-chili-600' : 'border-charcoal-900/5 bg-rice-50 text-charcoal-500'}`}>{unavailable ? <XCircle size={15} /> : <CheckCircle2 size={15} />}{t(product.name)}</button> })}</div>

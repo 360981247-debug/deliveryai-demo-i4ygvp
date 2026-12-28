@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import { uid } from '@/lib/utils'
 import { sameRemark } from '@/lib/remark'
-import type { AppAction, AppState } from '@/types'
+import type { AppAction, AppState, CancelState } from '@/types'
 
 export const initialState: AppState = {
   view: 'home',
@@ -24,6 +24,17 @@ const stageMessages: Record<string, string> = {
 }
 
 const localeForLanguage = (lang: string) => (lang === 'en' ? 'en-US' : 'zh-CN')
+
+/** 服务员审批：仅 requested 可流转，其余（含 uid 不存在）为幂等 no-op。 */
+function decideCancel(state: AppState, uid: string, next: CancelState, messageKey: string): AppState {
+  const target = state.orderItems.find((item) => item.uid === uid)
+  if (!target || target.cancelState !== 'requested') return state
+  return {
+    ...state,
+    orderItems: state.orderItems.map((item) => (item.uid === uid ? { ...item, cancelState: next } : item)),
+    lastMessage: i18next.t(messageKey, { dish: target.name }),
+  }
+}
 
 export function orderReducer(state: AppState, action: AppAction): AppState {
   switch (action.type) {
@@ -81,12 +92,19 @@ export function orderReducer(state: AppState, action: AppAction): AppState {
     }
     case 'RESPOND_SERVICES':
       return { ...state, services: state.services.map((service) => ({ ...service, status: 'responded' })), lastMessage: i18next.t('message.service_responded') }
-    case 'REQUEST_CANCEL':
+    case 'REQUEST_CANCEL': {
+      const target = state.orderItems.find((item) => item.uid === action.uid)
+      if (!target || target.stage === 'served' || target.cancelState === 'requested' || target.cancelState === 'approved') return state
       return {
         ...state,
         orderItems: state.orderItems.map((item) => item.uid === action.uid ? { ...item, cancelState: 'requested' } : item),
         lastMessage: i18next.t('message.cancel_requested'),
       }
+    }
+    case 'APPROVE_CANCEL':
+      return decideCancel(state, action.uid, 'approved', 'message.cancel_approved')
+    case 'REJECT_CANCEL':
+      return decideCancel(state, action.uid, 'rejected', 'message.cancel_rejected')
     case 'PAY':
       return { ...state, paid: true, lastMessage: i18next.t('message.paid') }
     case 'RESET':

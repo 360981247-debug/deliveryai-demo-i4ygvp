@@ -30,10 +30,11 @@ src/
 ├── lib/remark.ts          # 菜品备注：切换、合并签名、按语言格式化
 ├── components/            # 页面组件（HomeView/WelcomeView/MenuView/OrderView/CheckoutView 对应各视图）；通用件在 components/ui/（button、dialog）
 └── assets/                # hotpot/broth/beef/vegetables 图片
+e2e/cancel-approval.spec.ts # 退菜审批闭环 E2E 验收
 e2e/dish-remark.spec.ts    # 菜品预设备注 E2E 验收
 e2e/super-spicy.spec.ts    # 超级辣风险提示 E2E 验收
 e2e/view-routing.spec.ts   # 视图 URL hash 路由 E2E 验收
-src/**/*.test.ts           # Vitest 单元测试（备注 helper、购物车合并/订单继承）
+src/**/*.test.ts           # Vitest 单元测试（备注 helper、购物车合并/订单继承、退菜审批状态机）
 index.html                 # 入口，含初始化语言的内联脚本
 tailwind.config.js         # 自定义色板；vite.config.ts 配 base './' 与 @ 别名
 playwright.config.ts       # E2E 配置

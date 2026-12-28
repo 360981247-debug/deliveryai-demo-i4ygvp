@@ -1,8 +1,15 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 /** Navigate from app start to the menu view and open a broth product spec dialog. */
 const specSpicy = (page: Page, name: string) =>
   page.getByRole('group', { name: '选择辣度' }).getByRole('button', { name })
+
+/** 等待元素及其子树的 CSS 动画/过渡结束，避免在 250ms 入场动画期间点击命中错误图层。 */
+async function waitForAnimations(locator: Locator) {
+  await locator.evaluate((element) =>
+    Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))),
+  )
+}
 
 async function goToBrothSpec(page: Page, productIndex = 0) {
   await page.goto('/')
@@ -96,6 +103,10 @@ test.describe('超级辣锅底选项 - E2E 验收测试', () => {
     // Click the risk warning overlay (last data-state=open overlay = risk warning's overlay)
     // Use force:true to bypass actionability checks since overlay intercepts events by design
     const overlay = page.locator('[data-state="open"][aria-hidden="true"]').last()
+    const riskDialog = page.getByRole('dialog').filter({ has: page.getByText('风险提示') })
+    await expect(overlay).toBeVisible()
+    await waitForAnimations(riskDialog)
+    await waitForAnimations(overlay)
     await overlay.click({ force: true, position: { x: 5, y: 5 } })
     // Dialog closed
     await expect(page.getByText('风险提示')).not.toBeVisible()

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialState, orderReducer } from '@/state/orderReducer'
-import type { AppState, CartItem } from '@/types'
+import type { AppState, CartItem, OrderItem } from '@/types'
 
 const baseItem = (overrides: Partial<CartItem> = {}): CartItem => ({
   uid: 'item-1',
@@ -15,6 +15,9 @@ const baseItem = (overrides: Partial<CartItem> = {}): CartItem => ({
 })
 
 const stateWith = (cart: CartItem[]): AppState => ({ ...initialState, cart })
+
+const orderItem = (overrides: Partial<OrderItem> = {}): OrderItem => ({ ...baseItem(), stage: 'submitted', ...overrides })
+const stateWithOrder = (items: OrderItem[]): AppState => ({ ...initialState, orderItems: items })
 
 describe('ADD_CART 备注合并', () => {
   it('同菜品、同规格、同备注、同下单人合并数量', () => {
@@ -59,5 +62,82 @@ describe('SUBMIT_ORDER 备注继承', () => {
     expect(state.orderItems).toHaveLength(1)
     expect(state.orderItems[0].remark).toEqual(remark)
     expect(state.orderItems[0].stage).toBe('submitted')
+  })
+})
+
+describe('REQ-001 退菜申请 REQUEST_CANCEL', () => {
+  it('未申请 → 申请中', () => {
+    const state = orderReducer(stateWithOrder([orderItem()]), { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    expect(state.orderItems[0].cancelState).toBe('requested')
+  })
+
+  it('rejected → 重新申请回到 requested', () => {
+    const state = orderReducer(stateWithOrder([orderItem({ cancelState: 'rejected' })]), { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    expect(state.orderItems[0].cancelState).toBe('requested')
+  })
+
+  it('已申请中重复点击为幂等 no-op', () => {
+    const before = stateWithOrder([orderItem({ cancelState: 'requested' })])
+    const after = orderReducer(before, { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    expect(after).toBe(before)
+  })
+
+  it('已通过后不可再次申请', () => {
+    const before = stateWithOrder([orderItem({ cancelState: 'approved' })])
+    const after = orderReducer(before, { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    expect(after).toBe(before)
+  })
+
+  it('已上菜菜品不可发起退菜', () => {
+    const before = stateWithOrder([orderItem({ stage: 'served' })])
+    const after = orderReducer(before, { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    expect(after).toBe(before)
+    expect(after.orderItems[0].cancelState).toBeUndefined()
+  })
+
+  it('uid 不存在时 state 不变', () => {
+    const before = stateWithOrder([orderItem()])
+    expect(orderReducer(before, { type: 'REQUEST_CANCEL', uid: 'missing' })).toBe(before)
+  })
+})
+
+describe('REQ-001/002 退菜审批 APPROVE_CANCEL / REJECT_CANCEL', () => {
+  it('通过：requested → approved，且只改目标项', () => {
+    const state = orderReducer(
+      stateWithOrder([orderItem({ cancelState: 'requested' }), orderItem({ uid: 'item-2', cancelState: 'requested' })]),
+      { type: 'APPROVE_CANCEL', uid: 'item-1' },
+    )
+    expect(state.orderItems.map((item) => item.cancelState)).toEqual(['approved', 'requested'])
+  })
+
+  it('通过：非 requested 与 uid 不存在均为 no-op', () => {
+    const before = stateWithOrder([orderItem({ cancelState: 'rejected' })])
+    expect(orderReducer(before, { type: 'APPROVE_CANCEL', uid: 'item-1' })).toBe(before)
+    expect(orderReducer(before, { type: 'APPROVE_CANCEL', uid: 'missing' })).toBe(before)
+  })
+
+  it('驳回：requested → rejected', () => {
+    const state = orderReducer(stateWithOrder([orderItem({ cancelState: 'requested' })]), { type: 'REJECT_CANCEL', uid: 'item-1' })
+    expect(state.orderItems[0].cancelState).toBe('rejected')
+  })
+
+  it('驳回：非 requested 为 no-op', () => {
+    const before = stateWithOrder([orderItem({ cancelState: 'approved' })])
+    expect(orderReducer(before, { type: 'REJECT_CANCEL', uid: 'item-1' })).toBe(before)
+  })
+
+  it('申请中遇整体切到已上菜仍可审批', () => {
+    const requested = orderReducer(stateWithOrder([orderItem()]), { type: 'REQUEST_CANCEL', uid: 'item-1' })
+    const served = orderReducer(requested, { type: 'SET_STAGE', stage: 'served' })
+    expect(served.orderItems[0].cancelState).toBe('requested')
+    const approved = orderReducer(served, { type: 'APPROVE_CANCEL', uid: 'item-1' })
+    expect(approved.orderItems[0].cancelState).toBe('approved')
+  })
+})
+
+describe('RESET 清空退菜态', () => {
+  it('重置后 orderItems 为空', () => {
+    const state = orderReducer(stateWithOrder([orderItem({ cancelState: 'requested' })]), { type: 'RESET' })
+    expect(state.orderItems).toHaveLength(0)
   })
 })
