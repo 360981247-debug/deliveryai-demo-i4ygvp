@@ -38,9 +38,12 @@ export interface CartItem {
   remark?: DishRemark
 }
 
+/** 退菜审批三态：申请中 / 已通过 / 已驳回。undefined 表示未申请。 */
+export type CancelState = 'requested' | 'approved' | 'rejected'
+
 export interface OrderItem extends CartItem {
   stage: OrderStage
-  cancelState?: 'requested' | 'approved'
+  cancelState?: CancelState
 }
 
 export interface ServiceRequest {
@@ -74,6 +77,8 @@ export type AppAction =
   | { type: 'CALL_SERVICE'; service: string }
   | { type: 'RESPOND_SERVICES' }
   | { type: 'REQUEST_CANCEL'; uid: string }
+  | { type: 'APPROVE_CANCEL'; uid: string }
+  | { type: 'REJECT_CANCEL'; uid: string }
   | { type: 'PAY' }
   | { type: 'RESET' }
   | { type: 'SET_MESSAGE'; message: string }

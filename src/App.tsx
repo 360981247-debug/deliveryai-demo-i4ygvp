@@ -147,10 +147,13 @@ export default function App() {
         stage={state.orderStage}
         soldOut={state.soldOut}
         services={state.services}
+        items={state.orderItems}
         onOpenChange={setConsoleOpen}
         onStage={(stage) => dispatch({ type: 'SET_STAGE', stage })}
         onSoldOut={(productId) => dispatch({ type: 'TOGGLE_SOLD_OUT', productId })}
         onRespond={() => dispatch({ type: 'RESPOND_SERVICES' })}
+        onApproveCancel={(uid) => dispatch({ type: 'APPROVE_CANCEL', uid })}
+        onRejectCancel={(uid) => dispatch({ type: 'REJECT_CANCEL', uid })}
         onReset={() => { dispatch({ type: 'RESET' }); setConsoleOpen(false) }}
       />
 
